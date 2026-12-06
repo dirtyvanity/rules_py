@@ -206,27 +206,13 @@ def _transitive_pyc(targets):
     infos = [pyc_info(target) for target in targets]
     return [info.transitive for info in infos if info]
 
-def pyc_output_group(ctx, srcs, deps):
-    """Declares the bytecode of `srcs` and merges it with that of `deps`.
-
-    Args:
-        ctx: rule context of a rule carrying `PYC_ATTRS` and `PYC_TOOLCHAINS`.
-        srcs: the target's source files.
-        deps: targets whose `PycInfo` bytecode is carried transitively.
-
-    Returns:
-        depset of the bytecode files, without the target's own when no Python
-        toolchain or exec-tools toolchain resolved or their versions differ.
-    """
-    return compile_pyc(ctx, srcs, deps).all
-
 def compile_pyc(ctx, srcs, deps, extra_sources = [], existing = {}, retain_sources = False, compilable = None):
     """Declares the bytecode of `srcs` and merges it with that of `deps`.
 
     Args:
         ctx: rule context of a rule carrying `PYC_ATTRS` and `PYC_TOOLCHAINS`.
         srcs: the target's source files.
-        deps: targets whose `pyc` output group is carried transitively.
+        deps: targets whose `PycInfo` bytecode is carried transitively.
         extra_sources: depsets of further import sources the target ships,
             such as a venv's virtual-resolution sources, kept as they are
             under `sourceless`.
@@ -242,7 +228,7 @@ def compile_pyc(ctx, srcs, deps, extra_sources = [], existing = {}, retain_sourc
 
     Returns:
         struct with `own`, the depset of the `__pycache__/` bytecode `srcs`
-        compiled to; `all`, that merged with the `pyc` output groups of
+        compiled to; `all`, that merged with the `PycInfo` bytecode of
         `deps`; `sourceless`, `sourceless_own`, `colocated` and
         `validations`, the `PycInfo` fields of the same names (without this
         target's own stamp); and `reused`, the files taken from `existing`.
@@ -397,7 +383,7 @@ def _compile(ctx, compiler, src, out, mode, version):
         executable = compiler.executable,
         arguments = [args],
         mnemonic = "PyCompile",
-        progress_message = "Compiling %{input} to bytecode",
+        progress_message = "Compiling {} to bytecode".format(src.short_path),
         execution_requirements = {"supports-path-mapping": "1"},
         toolchain = compiler.toolchain,
     )
