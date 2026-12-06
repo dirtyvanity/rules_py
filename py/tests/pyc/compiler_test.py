@@ -44,6 +44,26 @@ class CompilerTest(unittest.TestCase):
         self.assertIn(expected, result.stderr)
         self.assertFalse(written)
 
+    def test_every_output_gets_the_same_bytecode(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "mod.py")
+            with open(src, "w") as f:
+                f.write("x = 1\n")
+            outs = [os.path.join(tmp, "__pycache__.pyc"), os.path.join(tmp, "mod.pyc")]
+            result = subprocess.run(
+                [sys.executable, COMPILER, "--invalidation-mode", "unchecked-hash",
+                 "--expect-version", "{}.{}".format(*sys.version_info[:2]), src, "mod.py", *outs],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            contents = []
+            for out in outs:
+                with open(out, "rb") as f:
+                    contents.append(f.read())
+            self.assertTrue(contents[0])
+            self.assertEqual(contents[0], contents[1])
+
     def test_syntax_error(self) -> None:
         result, written = compile_source("def broken(:\n", "{}.{}".format(*sys.version_info[:2]))
         self.assertNotEqual(result.returncode, 0)
