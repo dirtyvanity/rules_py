@@ -31,6 +31,18 @@ fake_rules_python_library(
     precompile_optimize_level = 1,
 )
 
+# An @rules_python dep that a virtual dependency resolves to: its bytecode
+# must be compiled like that of any other @rules_python dep.
+fake_rules_python_library(
+    name = "resolved_legacy",
+    srcs = ["resolved_legacy.py"],
+)
+
+py_library(
+    name = "wants_resolved",
+    virtual_deps = ["resolved_legacy"],
+)
+
 py_library(
     name = "lib",
     imports = ["."],
@@ -49,7 +61,11 @@ py_library(
         env = {"EXPECT": mode},
         main = "interop_test.py",
         precompile = mode,
-        deps = [":lib"],
+        resolutions = {"resolved_legacy": ":resolved_legacy"},
+        deps = [
+            ":lib",
+            ":wants_resolved",
+        ],
     )
     for mode in [
         "pycache",

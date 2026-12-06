@@ -36,6 +36,8 @@ layer aspect) can put each `.pyc` wherever it puts the source beside it.""",
         "colocated": "dict[str, File]: the colocated `.pyc` of this target's own sources and of its direct deps' own sources, by the runfiles path of the source each replaces; where a sourceless launcher finds its main.",
         "colocated_own": "dict[str, File]: the part of `colocated` this target's own sources contribute.",
         "validations": "depset[File]: stamps proving that bytecode reused from another ruleset in this target and its deps is checked-hash; a launcher that ships bytecode puts them in its `_validation` output group.",
+        "tag": "The cache tag (`cpython-313`) of the interpreter this target's bytecode is for; None without a Python toolchain.",
+        "runfiles_bytecode": "depset[File] | None: the bytecode an executable ships in its runfiles, its `data`'s included; the image ships exactly this. None for a library or a venv that ships none.",
     },
 )
 
@@ -144,6 +146,22 @@ def precompile_mode(ctx):
         return "pycache"
     return mode
 
+def data_pyc_of(targets, tag):
+    """The `PycInfo` bytecode of `data` targets compiled for the cache tag `tag`.
+
+    `data` is analyzed in the caller's Python configuration; an executable that
+    pins another version would ship bytecode its interpreter never reads.
+
+    Args:
+        targets: targets that may carry `PycInfo`.
+        tag: the cache tag of the executable's interpreter.
+
+    Returns:
+        depset of bytecode files.
+    """
+    infos = [pyc_info(target) for target in targets]
+    return depset(transitive = [info.transitive for info in infos if info and tag and info.tag == tag])
+
 def pyc_of(targets):
     """The `PycInfo` bytecode of `targets`, as one depset.
 
@@ -228,7 +246,8 @@ def compile_pyc(ctx, srcs, deps, existing = {}, retain_sources = False, compilab
         compiled to; `all`, that merged with the `PycInfo` bytecode of
         `deps`; `sourceless`, `sourceless_own`, `colocated` and
         `validations`, the `PycInfo` fields of the same names (without this
-        target's own stamp); and `reused`, the files taken from `existing`.
+        target's own stamp); `reused`, the files taken from `existing`; and
+        `tag`, the runtime's cache tag or None.
         With no Python toolchain or exec-tools toolchain nothing compiles,
         and `sourceless` keeps the sources; when their versions differ only
         `existing` bytecode is reused and the other sources stay as they are.
@@ -251,7 +270,8 @@ def compile_pyc(ctx, srcs, deps, existing = {}, retain_sources = False, compilab
     exec_toolchain = ctx.toolchains[EXEC_TOOLS_TOOLCHAIN]
     runtime = getattr(py_toolchain, "py3_runtime", None) if py_toolchain else None
     exec_runtime = getattr(exec_toolchain, "exec_runtime", None) if exec_toolchain else None
-    if runtime == None or exec_runtime == None or not getattr(runtime, "pyc_tag", None):
+    tag = getattr(runtime, "pyc_tag", None) if runtime else None
+    if runtime == None or exec_runtime == None or not tag:
         sourceless_own = depset(runtime_srcs)
         return struct(
             own = depset(),
@@ -262,6 +282,7 @@ def compile_pyc(ctx, srcs, deps, existing = {}, retain_sources = False, compilab
             colocated_own = {},
             validations = validations,
             reused = [],
+            tag = tag,
         )
 
     compiles = pyc_compatible(runtime.interpreter_version_info, getattr(exec_runtime, "interpreter_version_info", None))
@@ -311,9 +332,10 @@ def compile_pyc(ctx, srcs, deps, existing = {}, retain_sources = False, compilab
         colocated_own = colocated_own,
         validations = validations,
         reused = reused,
+        tag = tag,
     )
 
-def make_pyc_info(compiled, precompile = None, runfiles_without_pyc = None, validations = []):
+def make_pyc_info(compiled, precompile = None, runfiles_without_pyc = None, validations = [], runfiles_bytecode = None):
     """The `PycInfo` of a target whose sources `compile_pyc` compiled.
 
     Args:
@@ -322,6 +344,8 @@ def make_pyc_info(compiled, precompile = None, runfiles_without_pyc = None, vali
         runfiles_without_pyc: the executable's runfiles files without its
             bytecode, if it is one.
         validations: this target's own stamps, added to its deps'.
+        runfiles_bytecode: the bytecode the executable ships in its
+            runfiles, if it ships any.
 
     Returns:
         PycInfo
@@ -336,6 +360,8 @@ def make_pyc_info(compiled, precompile = None, runfiles_without_pyc = None, vali
         colocated_own = compiled.colocated_own,
         runfiles_without_pyc = runfiles_without_pyc,
         validations = depset(validations, transitive = [compiled.validations]),
+        tag = compiled.tag,
+        runfiles_bytecode = runfiles_bytecode,
     )
 
 def _compile(ctx, exec_runtime, src, out, mode, version):
@@ -443,10 +469,7 @@ def _pyc_aspect_impl(target, ctx):
         stamp = _check_reused(ctx, compiled.reused)
         if stamp != None:
             stamps.append(stamp)
-    return [
-        LegacyPycInfo(info = make_pyc_info(compiled, validations = stamps)),
-        OutputGroupInfo(**{PYC_OUTPUT_GROUP: compiled.all}),
-    ]
+    return [LegacyPycInfo(info = make_pyc_info(compiled, validations = stamps))]
 
 pyc_aspect = aspect(
     doc = """Compiles the bytecode of @rules_python targets reached through `deps`.

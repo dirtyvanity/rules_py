@@ -293,6 +293,9 @@ _attrs = dict({
         See virtual_deps.
         """,
         providers = [[PyInfo], [RulesPythonPyInfo]],
+        # Like deps: compiles the bytecode of a resolution that carries
+        # @rules_python's PyInfo alone.
+        aspects = [pyc_aspect],
     ),
 })
 

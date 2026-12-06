@@ -32,7 +32,7 @@ load("//py/private:py_semantics.bzl", _py_semantics = "semantics")
 load("//py/private:pyc.bzl", "PRECOMPILE_ATTRS", "PYC_ATTRS", "PYC_OUTPUT_GROUP", "PycInfo", "compile_pyc", "make_pyc_info", "precompile_mode")
 load("//py/private:transitions.bzl", "python_transition")
 load("//py/private/toolchain:types.bzl", "EXEC_TOOLS_TOOLCHAIN", "PY_TOOLCHAIN")
-load(":py_venv_exec.bzl", _py_venv_exec = "py_venv_exec")
+load(":py_venv_exec.bzl", _py_venv_exec = "py_venv_exec", _py_venv_exec_test = "py_venv_exec_test")
 load(":types.bzl", "VirtualenvInfo", "venv_root")
 load(":venv.bzl", "assemble_venv")
 
@@ -159,7 +159,11 @@ def _venv_providers(ctx, venv, venv_only, executable = None, include_sources = F
         # The bytecode of the venv's first-party sources and deps; built only
         # when requested, e.g. by a `precompile = "pycache"` consumer.
         OutputGroupInfo(**output_groups),
-        make_pyc_info(pyc, precompile = precompile),
+        make_pyc_info(
+            pyc,
+            precompile = precompile,
+            runfiles_bytecode = pyc.all if precompile == "pycache" else None,
+        ),
         # `bazel coverage` finds this by walking the consumer's `venv` attr.
         coverage_common.instrumented_files_info(
             ctx,
@@ -305,6 +309,10 @@ _lib_attrs.update(**PYC_ATTRS)
 # Attrs only the executable variant reads — launcher template, REPL
 # flags, env vars forwarded via RunEnvironmentInfo.
 _attrs = _lib_attrs | PRECOMPILE_ATTRS | dict({
+    "sourceless_as_pycache": attr.bool(
+        default = False,
+        doc = "Internal: forwarded from `py_pytest_test`, so an exposed venv ships `pycache` where its launcher does.",
+    ),
     "interpreter_options": attr.string_list(
         doc = "Additional options to pass to the Python interpreter.",
         default = [],
@@ -390,7 +398,21 @@ def _wrap_with_debug(rule):
 
     return helper
 
+# The exposed venv of a test: `--@rules_py//py:precompile=sourceless` gives
+# tests `pycache`, and the venv beside one must decide the same way.
+_py_venv_test_sibling = rule(
+    doc = """Build a Python virtual environment and execute its interpreter.""",
+    implementation = _py_venv_rule_impl,
+    attrs = _attrs | {"_test_ships_sources": attr.bool(default = True)},
+    toolchains = _venv_toolchains,
+    executable = True,
+    cfg = python_transition,
+    provides = [DefaultInfo, VirtualenvInfo, PycInfo],
+)
+
 py_venv = _wrap_with_debug(_py_venv)
+
+_py_venv_for_test = _wrap_with_debug(_py_venv_test_sibling)
 
 # Attrs that the macro routes to the generated `py_venv`. Two flavors:
 # venv-only (popped from kwargs, the launcher never sees them) and
@@ -421,6 +443,7 @@ _SHARED_ATTRS = [
     # Forwarded so `bazel run :name.venv` ships the bytecode exactly when
     # `bazel run :name` does; unset, both follow --@rules_py//py:precompile.
     "precompile",
+    "sourceless_as_pycache",
 ]
 
 def _split_kwargs_for_venv(kwargs, expose_venv):
@@ -488,7 +511,7 @@ def py_binary_with_venv(py_rule, name, main, srcs = [], deps = [], data = [], im
         venv_label = "{}.venv".format(name)
         venv_visibility = visibility
         venv_tags = None
-        venv_rule = py_venv
+        venv_rule = _py_venv_for_test if py_rule == _py_venv_exec_test else py_venv
     else:
         venv_label = "_{}.venv".format(safe_name)
         venv_visibility = ["//visibility:private"]
