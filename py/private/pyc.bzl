@@ -261,10 +261,9 @@ def compile_pyc(ctx, srcs, deps):
             "__pycache__",
             "{}.{}.pyc".format(stem, runtime.pyc_tag),
         ))
-        _compile(ctx, exec_runtime, src, pyc, mode, version)
-        direct.append(pyc)
         legacy = ctx.actions.declare_file(paths.join(paths.dirname(relative), stem + ".pyc"))
-        _compile(ctx, exec_runtime, src, legacy, mode, version)
+        _compile(ctx, exec_runtime, src, [pyc, legacy], mode, version)
+        direct.append(pyc)
         replacing.append(legacy)
         colocated_own[src.short_path] = legacy
     colocated.update(colocated_own)
@@ -306,7 +305,12 @@ def make_pyc_info(compiled, precompile = None, runfiles_without_pyc = None, runf
         runfiles_bytecode = runfiles_bytecode,
     )
 
-def _compile(ctx, exec_runtime, src, out, mode, version):
+def _compile(ctx, exec_runtime, src, outs, mode, version):
+    """Compiles `src` once and writes the same bytecode to each of `outs`.
+
+    The `__pycache__/` and colocated bytecode of a source are identical; one
+    action declaring both keeps the action graph the size of a single mode's.
+    """
     args = ctx.actions.args()
     args.add_all(["-S", "-E", "-s", "-B"])
     args.add(ctx.file._pyc_compile)
@@ -314,9 +318,9 @@ def _compile(ctx, exec_runtime, src, out, mode, version):
     args.add("--expect-version", version)
     args.add(src)
     args.add(src.short_path)
-    args.add(out)
+    args.add_all(outs)
     ctx.actions.run(
-        outputs = [out],
+        outputs = outs,
         inputs = depset([src, ctx.file._pyc_compile], transitive = [exec_runtime.files]),
         executable = exec_runtime.interpreter,
         arguments = [args],
