@@ -2,7 +2,7 @@
 set -euo pipefail
 mode=""
 version=""
-while [[ "$1" == --* ]]; do
+while [[ $# -gt 0 && "$1" == --* ]]; do
   case "$1" in
     --invalidation-mode) mode="$2"; shift 2 ;;
     --expect-version) version="$2"; shift 2 ;;

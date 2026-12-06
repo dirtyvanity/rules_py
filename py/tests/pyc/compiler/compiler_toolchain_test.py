@@ -21,6 +21,11 @@ class CompilerToolchainTest(unittest.TestCase):
         self.assertIn("dfile={}/custom.py".format(PACKAGE), lines)
         self.assertTrue(any(line.startswith("version=3.") for line in lines), lines)
 
+    def test_one_run_writes_the_colocated_bytecode_too(self) -> None:
+        [pyc] = _bytecode("custom")
+        with open(pyc, "rb") as cached, open("{}/custom.pyc".format(PACKAGE), "rb") as colocated:
+            self.assertEqual(colocated.read(), cached.read())
+
     def test_default_compiler_without_a_toolchain(self) -> None:
         [pyc] = _bytecode("default")
         with open(pyc, "rb") as f:
