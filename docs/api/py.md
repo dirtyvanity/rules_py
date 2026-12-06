@@ -194,14 +194,15 @@ Without a toolchain of `@rules_py//py:pyc_compiler_toolchain_type`, rules_py
 compiles with the exec-tools interpreter and its own `pyc_compile.py`. A
 registered one replaces both. Its `compiler` runs once per source with:
 
-    --invalidation-mode MODE --expect-version VERSION SRC DFILE OUT
+    --invalidation-mode MODE --expect-version VERSION SRC DFILE OUT...
 
 `MODE` is `checked-hash` or `unchecked-hash` (PEP 552). `VERSION` is the
 target runtime's `MAJOR.MINOR`, or its full version for a prerelease
 (`3.14.0rc1`). `SRC` is the source to compile, `DFILE` the path recorded in
-its code objects, and `OUT` the file to write: PEP 552 hash-based bytecode the
-target runtime loads. The compiler must fail rather than write bytecode for
-another version.
+its code objects, and each `OUT` a file to write, all with the same PEP 552
+hash-based bytecode the target runtime loads: a source's `__pycache__/` and
+colocated bytecode come from one run. The compiler must fail rather than
+write bytecode for another version.
 
 The compiler cannot be a rules_py `py_binary` or anything else that compiles
 bytecode itself: resolving its own `pyc_compiler_toolchain_type` would make a
@@ -241,7 +242,7 @@ toolchain(
 | Name  | Description | Type | Mandatory | Default |
 | :------------- | :------------- | :------------- | :------------- | :------------- |
 | <a id="py_pyc_compiler_toolchain-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
-| <a id="py_pyc_compiler_toolchain-compiler"></a>compiler |  Executable that compiles one source per run, following the contract above.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
+| <a id="py_pyc_compiler_toolchain-compiler"></a>compiler |  Executable that compiles one source per run to one or more outputs, following the contract above.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
 | <a id="py_pyc_compiler_toolchain-python_version"></a>python_version |  The target runtime the compiler writes bytecode for, as `MAJOR.MINOR` or a full prerelease version; empty compiles every target.   | String | optional |  `""`  |
 
 

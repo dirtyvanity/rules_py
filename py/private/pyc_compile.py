@@ -1,11 +1,11 @@
 """Compile one Python source into PEP 552 hash-based bytecode.
 
-Usage: pyc_compile.py --invalidation-mode MODE --expect-version VERSION SRC DFILE OUT
+Usage: pyc_compile.py --invalidation-mode MODE --expect-version VERSION SRC DFILE OUT...
 
 MODE is `checked-hash` or `unchecked-hash`. VERSION is the target runtime's
 `MAJOR.MINOR`, or its full version for a prerelease; the compiler refuses to
 emit bytecode the target runtime would reject. DFILE is the source path stored
-in the code objects.
+in the code objects. Each OUT gets the same bytecode.
 """
 
 import argparse
@@ -58,12 +58,13 @@ def main() -> None:
     parser.add_argument("--expect-version", required=True)
     parser.add_argument("src")
     parser.add_argument("dfile")
-    parser.add_argument("out")
+    parser.add_argument("outs", nargs="+")
     args = parser.parse_args()
     check_version(args.expect_version)
     data = compile_source(args.src, args.dfile, args.invalidation_mode)
-    with open(args.out, "wb") as f:
-        f.write(data)
+    for out in args.outs:
+        with open(out, "wb") as f:
+            f.write(data)
 
 
 if __name__ == "__main__":
