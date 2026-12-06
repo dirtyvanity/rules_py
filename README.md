@@ -438,8 +438,8 @@ By default the exec-tools interpreter compiles. To use another compiler,
 register a [`py_pyc_compiler_toolchain`](docs/api/py.md#py_pyc_compiler_toolchain) for
 `@rules_py//py:pyc_compiler_toolchain_type`; its compiler runs once per source
 with `--invalidation-mode MODE --expect-version VERSION SRC DFILE OUT...`,
-writing the same bytecode to every `OUT`, and a target whose runtime differs from the toolchain's `python_version` keeps its
-sources.
+writing the same bytecode to every `OUT`, and a target whose runtime differs
+from the toolchain's `python_version` keeps its sources.
 
 ## IDE Integration
 
