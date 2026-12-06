@@ -29,7 +29,7 @@ load("@bazel_lib//lib:expand_make_vars.bzl", "expand_locations", "expand_variabl
 load("@bazel_lib//lib:paths.bzl", "BASH_RLOCATION_FUNCTION", "to_rlocation_path")
 load("//py/private:py_library.bzl", _py_library = "py_library_utils")
 load("//py/private:py_semantics.bzl", _py_semantics = "semantics")
-load("//py/private:pyc.bzl", "PRECOMPILE_ATTRS", "PYC_ATTRS", "PYC_OUTPUT_GROUP", "compile_pyc", "make_pyc_info", "precompile_mode")
+load("//py/private:pyc.bzl", "PRECOMPILE_ATTRS", "PYC_ATTRS", "PYC_OUTPUT_GROUP", "PycInfo", "compile_pyc", "make_pyc_info", "precompile_mode")
 load("//py/private:transitions.bzl", "python_transition")
 load("//py/private/toolchain:types.bzl", "EXEC_TOOLS_TOOLCHAIN", "PYC_COMPILER_TOOLCHAIN", "PY_TOOLCHAIN")
 load(":py_venv_exec.bzl", _py_venv_exec = "py_venv_exec")
@@ -136,12 +136,7 @@ def _venv_providers(ctx, venv, venv_only, executable = None, include_sources = F
     the launcher that consumes it decides.
     """
     runfiles = venv.runtime_runfiles.merge(ctx.runfiles(files = venv_only))
-    pyc = compile_pyc(
-        ctx,
-        ctx.files.srcs,
-        ctx.attr.deps,
-        extra_sources = _py_library.resolve_virtuals(ctx).srcs,
-    )
+    pyc = compile_pyc(ctx, ctx.files.srcs, ctx.attr.deps + _py_library.resolve_virtuals(ctx).targets)
     if include_sources:
         sources = pyc.sourceless if precompile == "sourceless" else venv.transitive_sources
         runfiles = runfiles.merge(ctx.runfiles(transitive_files = sources))
@@ -357,6 +352,7 @@ _py_venv = rule(
     toolchains = _venv_toolchains,
     executable = True,
     cfg = python_transition,
+    provides = [DefaultInfo, VirtualenvInfo, PycInfo],
 )
 
 def _py_venv_lib_rule_impl(ctx):
@@ -377,6 +373,7 @@ _py_venv_lib = rule(
     },
     toolchains = _venv_toolchains,
     cfg = python_transition,
+    provides = [DefaultInfo, VirtualenvInfo, PycInfo],
 )
 
 def _wrap_with_debug(rule):
