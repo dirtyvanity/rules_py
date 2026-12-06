@@ -195,10 +195,11 @@ def _py_venv_exec_impl(ctx):
         runfiles = runfiles.merge(ctx.runfiles(transitive_files = data_pyc))
 
     # Bytecode another ruleset produced is checked only where it ships.
-    validations = depset(transitive = [
-        pyc_info(target).validations
-        for target in [venv] + ctx.attr.data
-        if pyc_info(target)
+    data_infos = [pyc_info(target) for target in ctx.attr.data]
+    validations = depset(transitive = [venv[PycInfo].validations] + [
+        info.validations
+        for info in data_infos
+        if info and tag and info.tag == tag
     ])
     output_groups = {PYC_OUTPUT_GROUP: pyc}
     if precompile != "off":
