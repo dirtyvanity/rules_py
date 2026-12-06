@@ -7,9 +7,10 @@ image layers without any remapping. Targets expose it as the `pyc` output
 group, built only when a consumer requests that group, and as `PycInfo`, which
 is what rules read from their deps.
 
-For the `sourceless` mode a second action compiles each such source to the
-legacy colocated `<stem>.pyc`, which CPython imports when the source is
-absent; it runs only when a sourceless consumer ships it.
+The same action also writes the legacy colocated `<stem>.pyc`, which CPython
+imports when the source is absent and the `sourceless` mode ships: both files
+hold the same bytecode, and the action runs only when a consumer requests
+either.
 """
 
 load("@bazel_skylib//lib:paths.bzl", "paths")
