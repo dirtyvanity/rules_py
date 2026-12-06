@@ -70,4 +70,5 @@ py_pyc_compiler_toolchain = rule(
             doc = "The target runtime the compiler writes bytecode for, as `MAJOR.MINOR` or a full prerelease version; empty compiles every target.",
         ),
     },
+    provides = [platform_common.ToolchainInfo],
 )
