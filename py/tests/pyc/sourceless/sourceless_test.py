@@ -7,6 +7,7 @@ import unittest
 
 import libmod
 import mod
+import resolvedmod
 
 PACKAGE = "py/tests/pyc/sourceless/"
 
@@ -27,6 +28,9 @@ class SourcelessTest(unittest.TestCase):
 
     def test_dependency(self) -> None:
         self.assert_sourceless(libmod, "libmod")
+
+    def test_resolved_virtual_dependency(self) -> None:
+        self.assert_sourceless(resolvedmod, "resolvedmod")
 
     def test_source_of_another_package_ships(self) -> None:
         self.assertTrue(os.path.isfile("py/tests/pyc/other/other.py"))
