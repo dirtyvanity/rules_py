@@ -9,19 +9,29 @@ PACKAGE = "py/tests/pyc/parity/"
 IMAGE_ROOT = "./app.runfiles/_main/"
 
 
-def _runfiles_bytecode(manifest: str) -> set[str]:
+def _runfiles_bytecode(manifest: str, suffixes: tuple[str, ...] = (".pyc",)) -> set[str]:
     with open(manifest) as f:
-        return {line.strip() for line in f if line.strip().startswith(PACKAGE) and line.strip().endswith(".pyc")}
+        return {line.strip() for line in f if line.strip().startswith(PACKAGE) and line.strip().endswith(suffixes)}
 
 
-def _image_bytecode(layers: list[str]) -> set[str]:
+def _image_bytecode(layers: list[str], suffixes: tuple[str, ...] = (".pyc",)) -> set[str]:
     found: set[str] = set()
     for layer in layers:
         with tarfile.open(layer, "r:*") as tar:
             for name in tar.getnames():
-                if name.startswith(IMAGE_ROOT + PACKAGE) and name.endswith(".pyc"):
+                if name.startswith(IMAGE_ROOT + PACKAGE) and name.endswith(suffixes):
                     found.add(name[len(IMAGE_ROOT) :])
     return found
+
+
+class SourcelessParityTest(unittest.TestCase):
+    def test_a_sourceless_image_ships_the_python_files_of_its_runfiles(self) -> None:
+        python = (".py", ".pyc")
+        runfiles = _runfiles_bytecode(sys.argv[2], python)
+        image = _image_bytecode(sys.argv[3:], python)
+        self.assertIn(PACKAGE + "libdata.py", runfiles)
+        self.assertIn(PACKAGE + "helperdep.py", runfiles)
+        self.assertEqual(image, runfiles)
 
 
 class VenvParityTest(unittest.TestCase):
@@ -52,5 +62,5 @@ class ParityTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    case = VenvParityTest if sys.argv[1:2] == ["--venv"] else ParityTest
+    case = {"--venv": VenvParityTest, "--sourceless": SourcelessParityTest}.get(sys.argv[1], ParityTest)
     unittest.main(argv=sys.argv[:1], defaultTest=case.__name__)
