@@ -186,7 +186,7 @@ def _py_venv_exec_impl(ctx):
     # Sourceless replaces the venv's sources only: `data` targets keep
     # theirs, with their bytecode beside them.
     pyc = pyc_of([venv])
-    data_pyc = pyc_of([target for target in ctx.attr.data if has_py_info(target)])
+    data_pyc = pyc_of(ctx.attr.data)
     runfiles_without_pyc = depset([executable_launcher], transitive = [runfiles.files])
     if precompile == "pycache":
         runfiles = runfiles.merge(ctx.runfiles(transitive_files = depset(transitive = [pyc, data_pyc])))
@@ -391,6 +391,7 @@ py_venv_exec = rule(
     attrs = _attrs,
     executable = True,
     toolchains = [launcher.finalizer_toolchain_type, launcher.template_toolchain_type],
+    provides = [DefaultInfo, PyInfo, PycInfo],
 )
 
 py_venv_exec_test = rule(
@@ -399,4 +400,5 @@ py_venv_exec_test = rule(
     attrs = _attrs | _test_attrs,
     test = True,
     toolchains = [launcher.finalizer_toolchain_type, launcher.template_toolchain_type],
+    provides = [DefaultInfo, PyInfo, PycInfo],
 )
