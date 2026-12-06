@@ -1,5 +1,6 @@
 load("//py:defs.bzl", "py_binary", "py_library", "py_pex_binary", "py_pytest_test", "py_test", "py_unittest_test", "py_venv")
 load("//py/tests:analysis_failure_test.bzl", "analysis_failure_test")
+load(":compile_actions_test.bzl", "one_compile_per_source_test")
 load(":defs.bzl", "precompile_under_coverage", "precompile_under_sourceless_flag")
 
 package(default_testonly = True)
@@ -8,6 +9,11 @@ py_library(
     name = "lib",
     srcs = ["libmod.py"],
     imports = ["."],
+)
+
+one_compile_per_source_test(
+    name = "one_compile_per_source_test",
+    target_under_test = ":lib",
 )
 
 # `virtual_user` names a virtual dependency that sourceless_test resolves to
