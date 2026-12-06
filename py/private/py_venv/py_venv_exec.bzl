@@ -180,15 +180,16 @@ def _py_venv_exec_impl(ctx):
     if ctx.attr.include_console_scripts:
         runfiles = runfiles.merge(ctx.runfiles(transitive_files = vinfo.console_scripts))
 
-    # The bytecode beside the sources it was compiled from: the venv's own
-    # sources and deps, and those of Python `data` targets, whose sources
-    # the runfiles carry too. Sourceless replaces the venv's sources only:
-    # `data` targets keep theirs, with their bytecode beside them.
+    # The exported bytecode covers what PyInfo.transitive_sources does: the
+    # venv's own sources and deps. Python `data` targets' bytecode goes in
+    # this binary's runfiles only, beside the sources they carry there.
+    # Sourceless replaces the venv's sources only: `data` targets keep
+    # theirs, with their bytecode beside them.
+    pyc = pyc_of([venv])
     data_pyc = pyc_of([target for target in ctx.attr.data if has_py_info(target)])
-    pyc = depset(transitive = [pyc_of([venv]), data_pyc])
     runfiles_without_pyc = depset([executable_launcher], transitive = [runfiles.files])
     if precompile == "pycache":
-        runfiles = runfiles.merge(ctx.runfiles(transitive_files = pyc))
+        runfiles = runfiles.merge(ctx.runfiles(transitive_files = depset(transitive = [pyc, data_pyc])))
     elif precompile == "sourceless":
         runfiles = runfiles.merge(ctx.runfiles(transitive_files = data_pyc))
 

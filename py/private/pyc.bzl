@@ -173,34 +173,20 @@ def _package_relative_path(ctx, src):
 def _transitive_pyc(targets):
     return [target[PycInfo].transitive for target in targets if PycInfo in target]
 
-def pyc_output_group(ctx, srcs, deps):
-    """Declares the bytecode of `srcs` and merges it with that of `deps`.
-
-    Args:
-        ctx: rule context of a rule carrying `PYC_ATTRS` and `PYC_TOOLCHAINS`.
-        srcs: the target's source files.
-        deps: targets whose `PycInfo` bytecode is carried transitively.
-
-    Returns:
-        depset of the bytecode files, without the target's own when no Python
-        toolchain or exec-tools toolchain resolved or their versions differ.
-    """
-    return compile_pyc(ctx, srcs, deps).all
-
 def compile_pyc(ctx, srcs, deps, extra_sources = []):
     """Declares the bytecode of `srcs` and merges it with that of `deps`.
 
     Args:
         ctx: rule context of a rule carrying `PYC_ATTRS` and `PYC_TOOLCHAINS`.
         srcs: the target's source files.
-        deps: targets whose `pyc` output group is carried transitively.
+        deps: targets whose `PycInfo` bytecode is carried transitively.
         extra_sources: depsets of further import sources the target ships,
             such as a venv's virtual-resolution sources, kept as they are
             under `sourceless`.
 
     Returns:
         struct with `own`, the depset of the `__pycache__/` bytecode `srcs`
-        compiled to; `all`, that merged with the `pyc` output groups of
+        compiled to; `all`, that merged with the `PycInfo` bytecode of
         `deps`; and `sourceless`, `sourceless_own` and `colocated`, the
         `PycInfo` fields of the same names. With no Python toolchain or
         exec-tools toolchain, or when their versions differ, nothing
@@ -310,7 +296,7 @@ def _compile(ctx, exec_runtime, src, out, mode, version):
         executable = exec_runtime.interpreter,
         arguments = [args],
         mnemonic = "PyCompile",
-        progress_message = "Compiling %{input} to bytecode",
+        progress_message = "Compiling {} to bytecode".format(src.short_path),
         execution_requirements = {"supports-path-mapping": "1"},
         toolchain = EXEC_TOOLS_TOOLCHAIN,
     )
