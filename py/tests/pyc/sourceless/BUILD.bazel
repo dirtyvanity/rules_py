@@ -203,9 +203,39 @@ py_binary(
     tags = ["manual"],
 )
 
+# An exposed venv decides like the launcher it sits beside, so `bazel run`
+# on it matches the test and its `.pth` carries no sourceless-only guard.
+py_test(
+    name = "exposed_flag_test",
+    srcs = ["discover_main.py"],
+    expose_venv = True,
+    main = "discover_main.py",
+    tags = ["manual"],
+)
+
+py_pytest_test(
+    name = "exposed_pytest",
+    srcs = ["pytest_sourceless_test.py"],
+    expose_venv = True,
+    precompile = "sourceless",
+    tags = ["manual"],
+    deps = ["@pypi//pytest"],
+)
+
+py_binary(
+    name = "exposed_binary",
+    srcs = ["main.py"],
+    expose_venv = True,
+    main = "main.py",
+    tags = ["manual"],
+)
+
 precompile_under_sourceless_flag(
     name = "modes_under_sourceless_flag",
     targets = [
+        ":exposed_binary.venv",
+        ":exposed_flag_test.venv",
+        ":exposed_pytest.venv",
         ":flag_binary",
         ":flag_pytest",
         ":flag_test",

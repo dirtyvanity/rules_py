@@ -28,6 +28,9 @@ class InteropBytecodeTest(unittest.TestCase):
     def test_compiled_by_rules_py(self) -> None:
         self.assert_loads_bytecode("legacy")
 
+    def test_resolved_virtual_dependency(self) -> None:
+        self.assert_loads_bytecode("resolved_legacy")
+
     def test_reused_from_rules_python(self) -> None:
         self.assert_loads_bytecode("precompiled")
         self.assert_loads_bytecode("checked")
