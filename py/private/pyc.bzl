@@ -173,16 +173,13 @@ def _package_relative_path(ctx, src):
 def _transitive_pyc(targets):
     return [target[PycInfo].transitive for target in targets if PycInfo in target]
 
-def compile_pyc(ctx, srcs, deps, extra_sources = []):
+def compile_pyc(ctx, srcs, deps):
     """Declares the bytecode of `srcs` and merges it with that of `deps`.
 
     Args:
         ctx: rule context of a rule carrying `PYC_ATTRS` and `PYC_TOOLCHAINS`.
         srcs: the target's source files.
         deps: targets whose `PycInfo` bytecode is carried transitively.
-        extra_sources: depsets of further import sources the target ships,
-            such as a venv's virtual-resolution sources, kept as they are
-            under `sourceless`.
 
     Returns:
         struct with `own`, the depset of the `__pycache__/` bytecode `srcs`
@@ -197,7 +194,7 @@ def compile_pyc(ctx, srcs, deps, extra_sources = []):
         dep[PycInfo].sourceless if PycInfo in dep else get_transitive_sources(dep)
         for dep in deps
         if PycInfo in dep or has_py_info(dep)
-    ] + extra_sources
+    ]
     colocated = {}
     for dep in deps:
         if PycInfo in dep:
