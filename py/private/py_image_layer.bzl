@@ -286,9 +286,9 @@ _LayerInfo = provider(
         "source_files": "depset[File] — default source layer candidates, collected from venv providers, binary outputs, and opaque runtime deps; bytes owned by other layers are dropped by the source tar's skip set.",
         "python_sources": "depset[File] — first-party Python `srcs` of library and venv targets, kept apart from the other source layer candidates.",
         "python_bytecode": "depset[File] — the `__pycache__/` bytecode those `srcs` compile to (`PycInfo.own`), shipped beside them when the binaries run in `pycache` mode.",
-        "python_sourceless": "depset[File] — what replaces those `srcs` when the binaries run in `sourceless` mode (`PycInfo.sourceless_own`): colocated `.pyc` files, and the sources nothing compiled.",
+        "python_sourceless": "depset[File] — what can replace those `srcs` when the binaries run in `sourceless` mode (`PycInfo.sourceless_own`): colocated `.pyc` files, and the sources nothing compiled. The image ships whichever of these files, the sources and their bytecode the binaries' runfiles ship.",
         "pip_packages": "depset[struct] — fully transitive pip packages with per-package layers.",
-        "first_party_layers": "depset[struct(label, files, group, bytecode, sourceless)] — first-party PyInfo targets matched by py_layer_tier.groups; `bytecode` is their own `PycInfo.own`, which joins the group's layer in `pycache` mode, and `sourceless` replaces `files` in `sourceless` mode.",
+        "first_party_layers": "depset[struct(label, files, group, bytecode, sourceless)] — first-party PyInfo targets matched by py_layer_tier.groups; `bytecode` is their own `PycInfo.own`, which joins the group's layer in `pycache` mode, and in `sourceless` mode the layer ships whichever files of `files`, `sourceless` and `bytecode` the binaries' runfiles ship.",
         "interpreter_layer": "struct(tar, group, interpreter_files) | None — prebuilt interpreter layer tar + its group name + the files used to build it, declared at the toolchain target's namespace so the tar action-shares across every py_image_layer using that toolchain config. tar=None at the toolchain node when no interpreter group is configured.",
     },
 )
@@ -1185,6 +1185,28 @@ def _runfiles_bytecode(binaries):
 def _only_shipped(bytecode, shipped):
     return depset([f for f in bytecode.to_list() if f in shipped])
 
+_PYTHON_EXTENSIONS = ("py", "pyc")
+
+def _runfiles_python(binaries):
+    """The `.py` and `.pyc` files the binaries ship in their runfiles.
+
+    In `sourceless` mode the aspect offers each first-party source, its
+    colocated `.pyc` and its `__pycache__/` bytecode; only the binary knows
+    which of them it ships (a library's `data` and an `off` binary in `data`
+    keep their sources), so the image takes exactly that set.
+    """
+    shipped = set()
+    for binary in binaries:
+        shipped.update([
+            f
+            for f in binary[DefaultInfo].default_runfiles.files.to_list()
+            if f.extension in _PYTHON_EXTENSIONS
+        ])
+    return shipped
+
+def _as_shipped(candidates, shipped):
+    return depset([f for f in candidates.to_list() if f.extension not in _PYTHON_EXTENSIONS or f in shipped])
+
 def _py_image_layer_impl(ctx):
     binaries = ctx.attr.binaries
     if not binaries:
@@ -1195,6 +1217,7 @@ def _py_image_layer_impl(ctx):
     pycache = precompile == "pycache"
     sourceless = precompile == "sourceless"
     shipped_bytecode = _runfiles_bytecode(binaries) if pycache else set()
+    shipped_python = _runfiles_python(binaries) if sourceless else set()
     bsdtar, bsdtar_files = _tar_toolchain(ctx)
 
     # Normalized labels can collide across lock universes, and one wheel target
@@ -1308,7 +1331,12 @@ def _py_image_layer_impl(ctx):
                 if entry.label in seen_fp_labels:
                     continue
                 seen_fp_labels.add(entry.label)
-            fp_group_files.setdefault(entry.group, []).append(entry.sourceless if sourceless else entry.files)
+            if sourceless:
+                fp_group_files.setdefault(entry.group, []).append(
+                    _as_shipped(depset(transitive = [entry.files, entry.sourceless, entry.bytecode]), shipped_python),
+                )
+            else:
+                fp_group_files.setdefault(entry.group, []).append(entry.files)
             if pycache:
                 fp_group_files[entry.group].append(_only_shipped(entry.bytecode, shipped_bytecode))
     fp_by_group = {group: [depset(transitive = files)] for group, files in fp_group_files.items()}
@@ -1335,10 +1363,15 @@ def _py_image_layer_impl(ctx):
         group,
     )
 
-    layer_sources = [info.source_files for info in infos] + [
-        info.python_sourceless if sourceless else info.python_sources
-        for info in infos
-    ]
+    layer_sources = [info.source_files for info in infos]
+    if sourceless:
+        layer_sources.append(_as_shipped(depset(transitive = [
+            files
+            for info in infos
+            for files in (info.python_sources, info.python_sourceless, info.python_bytecode)
+        ]), shipped_python))
+    else:
+        layer_sources.extend([info.python_sources for info in infos])
     if pycache:
         layer_sources.append(_only_shipped(depset(transitive = [info.python_bytecode for info in infos]), shipped_bytecode))
     if repo_mapping != None:
@@ -1646,8 +1679,9 @@ def py_image_layer(
     Binaries built with `precompile = "pycache"` (or `--@rules_py//py:precompile=pycache`)
     ship each first-party source's `__pycache__/` bytecode in the same layer as the
     source: a first-party group's layer or the "default" layer. Binaries built with
-    `precompile = "sourceless"` ship each compiled first-party source's colocated
-    `.pyc` in that layer in place of the source. All binaries of one
+    `precompile = "sourceless"` ship in that layer the Python files their runfiles
+    ship: each compiled first-party source's colocated `.pyc` in place of the
+    source, while `data` keeps its sources. All binaries of one
     `py_image_layer` must share a precompile mode.
 
     Args:
