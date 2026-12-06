@@ -258,3 +258,30 @@ no_bytecode_test(
     stem = "wheelmod",
     target_under_test = ":wheel_lib",
 )
+
+# A rules_py library and an @rules_python one reached by pyc_aspect share a
+# source, as during a gradual migration: both declare the same compile
+# action, which Bazel shares instead of rejecting as a conflict.
+fake_rules_python_library(
+    name = "shared_by_rules_python",
+    srcs = ["shared.py"],
+)
+
+py_library(
+    name = "shared_by_rules_py",
+    srcs = ["shared.py"],
+    imports = ["."],
+)
+
+py_library(
+    name = "uses_both_owners",
+    deps = [
+        ":shared_by_rules_py",
+        ":shared_by_rules_python",
+    ],
+)
+
+build_test(
+    name = "shared_source_compiles_once_test",
+    targets = [":uses_both_owners"],
+)

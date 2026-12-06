@@ -304,14 +304,15 @@ def compile_pyc(ctx, srcs, deps, existing = {}, retain_sources = False, compilab
         if pyc == None and not compiles:
             replacing.append(src)
             continue
-        legacy = None if retain_sources else existing.get(paths.join(paths.dirname(src.short_path), stem + ".pyc"))
+        legacy = existing.get(paths.join(paths.dirname(src.short_path), stem + ".pyc"))
         outs = []
         if pyc != None:
             reused.append(pyc)
         else:
             pyc = ctx.actions.declare_file(pycache)
             outs.append(pyc)
-        if not retain_sources and legacy == None and compiles:
+
+        if legacy == None and compiles and (outs or not retain_sources):
             legacy = ctx.actions.declare_file(paths.join(paths.dirname(relative), stem + ".pyc"))
             outs.append(legacy)
         if outs:
