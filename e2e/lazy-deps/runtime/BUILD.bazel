@@ -122,3 +122,12 @@ py_test(
     main = "runtime_test.py",
     deps = [":tool"],
 )
+
+# In pycache mode the bytecode of what lazy_deps materialized ships too.
+py_test(
+    name = "lazy_bytecode_test",
+    srcs = ["lazy_bytecode_test.py"],
+    main = "lazy_bytecode_test.py",
+    precompile = "pycache",
+    deps = [":a"],
+)
