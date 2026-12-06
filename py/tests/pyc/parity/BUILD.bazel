@@ -143,3 +143,91 @@ py_test(
     ],
     main = "parity_test.py",
 )
+
+# Sourceless replaces sources only where the runfiles do: a library's data,
+# the binary's own data and an `off` binary in data keep their sources, and
+# the image ships what the runfiles ship, for a pinned version too.
+py_library(
+    name = "helperdep",
+    srcs = ["helperdep.py"],
+    imports = ["."],
+)
+
+py_binary(
+    name = "helper_bin",
+    srcs = ["helper.py"],
+    main = "helper.py",
+    precompile = "off",
+    tags = ["manual"],
+    deps = [":helperdep"],
+)
+
+[
+    py_binary(
+        name = name,
+        srcs = ["main.py"],
+        data = [
+            ":bindata",
+            ":helper_bin",
+        ],
+        main = "main.py",
+        precompile = "sourceless",
+        python_version = version,
+        resolutions = {"resolvedp": ":resolvedp_impl"},
+        tags = ["manual"],
+        deps = [
+            ":aliased",
+            ":lib",
+            ":virtual_user",
+        ],
+    )
+    for name, version in [
+        ("sourceless_app", None),
+        ("sourceless_app_312", "3.12"),
+    ]
+]
+
+[
+    runfiles_manifest(
+        name = name + "_runfiles",
+        binary = ":" + name,
+        precompile_flag = "off",
+    )
+    for name in [
+        "sourceless_app",
+        "sourceless_app_312",
+    ]
+]
+
+[
+    py_image_layer(
+        name = name + "_layers",
+        binaries = [":" + name],
+        tags = ["manual"],
+    )
+    for name in [
+        "sourceless_app",
+        "sourceless_app_312",
+    ]
+]
+
+[
+    py_test(
+        name = name + "_parity_test",
+        srcs = ["parity_test.py"],
+        args = [
+            "--sourceless",
+            "$(rootpath :{}_runfiles)".format(name),
+            "$(rootpaths :{}_layers)".format(name),
+        ],
+        data = [
+            ":{}_layers".format(name),
+            ":{}_runfiles".format(name),
+        ],
+        main = "parity_test.py",
+    )
+    for name in [
+        "sourceless_app",
+        "sourceless_app_312",
+    ]
+]
