@@ -206,16 +206,13 @@ def _transitive_pyc(targets):
     infos = [pyc_info(target) for target in targets]
     return [info.transitive for info in infos if info]
 
-def compile_pyc(ctx, srcs, deps, extra_sources = [], existing = {}, retain_sources = False, compilable = None):
+def compile_pyc(ctx, srcs, deps, existing = {}, retain_sources = False, compilable = None):
     """Declares the bytecode of `srcs` and merges it with that of `deps`.
 
     Args:
         ctx: rule context of a rule carrying `PYC_ATTRS` and `PYC_TOOLCHAINS`.
         srcs: the target's source files.
         deps: targets whose `PycInfo` bytecode is carried transitively.
-        extra_sources: depsets of further import sources the target ships,
-            such as a venv's virtual-resolution sources, kept as they are
-            under `sourceless`.
         existing: bytecode the target already declares, by short path; a
             path found here is reused instead of compiled again, which would
             declare a second action for the same output.
@@ -242,7 +239,7 @@ def compile_pyc(ctx, srcs, deps, extra_sources = [], existing = {}, retain_sourc
         info.sourceless if info else get_transitive_sources(dep)
         for dep, info in dep_infos
         if info or has_py_info(dep)
-    ] + extra_sources
+    ]
     colocated = {}
     for _, info in dep_infos:
         if info:
