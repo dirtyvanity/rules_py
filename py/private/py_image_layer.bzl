@@ -1153,8 +1153,9 @@ def _declare_group_tar(ctx, rule_codecs, plan, bsdtar, bsdtar_files, out_basenam
 def _image_precompile_mode(binaries):
     """The precompile mode every binary of one image shares.
 
-    One source path cannot both carry its bytecode and lack it, so binaries in
-    `pycache` mode and binaries without it cannot share an image.
+    One source path cannot carry its bytecode, lack it, and be replaced by it
+    at once, so binaries in `off`, `pycache` and `sourceless` mode cannot
+    share an image.
     """
     modes = {}
     for binary in binaries:
@@ -1166,6 +1167,24 @@ def _image_precompile_mode(binaries):
         ))
     return modes.keys()[0]
 
+def _runfiles_bytecode(binaries):
+    """The bytecode the binaries ship in their runfiles, which the image ships too.
+
+    The aspect reaches bytecode through every edge it walks, a library's
+    `data` included, while runfiles carry only what each executable merges;
+    filtering by the executables' own set keeps the two identical whatever
+    edge is added next.
+    """
+    shipped = set()
+    for binary in binaries:
+        info = binary[PycInfo] if PycInfo in binary else None
+        if info != None and info.runfiles_bytecode != None:
+            shipped.update(info.runfiles_bytecode.to_list())
+    return shipped
+
+def _only_shipped(bytecode, shipped):
+    return depset([f for f in bytecode.to_list() if f in shipped])
+
 def _py_image_layer_impl(ctx):
     binaries = ctx.attr.binaries
     if not binaries:
@@ -1175,6 +1194,7 @@ def _py_image_layer_impl(ctx):
     precompile = _image_precompile_mode(binaries)
     pycache = precompile == "pycache"
     sourceless = precompile == "sourceless"
+    shipped_bytecode = _runfiles_bytecode(binaries) if pycache else set()
     bsdtar, bsdtar_files = _tar_toolchain(ctx)
 
     # Normalized labels can collide across lock universes, and one wheel target
@@ -1290,7 +1310,7 @@ def _py_image_layer_impl(ctx):
                 seen_fp_labels.add(entry.label)
             fp_group_files.setdefault(entry.group, []).append(entry.sourceless if sourceless else entry.files)
             if pycache:
-                fp_group_files[entry.group].append(entry.bytecode)
+                fp_group_files[entry.group].append(_only_shipped(entry.bytecode, shipped_bytecode))
     fp_by_group = {group: [depset(transitive = files)] for group, files in fp_group_files.items()}
     first_party_reference_files = [files[0] for files in fp_by_group.values()]
 
@@ -1320,7 +1340,7 @@ def _py_image_layer_impl(ctx):
         for info in infos
     ]
     if pycache:
-        layer_sources.extend([info.python_bytecode for info in infos])
+        layer_sources.append(_only_shipped(depset(transitive = [info.python_bytecode for info in infos]), shipped_bytecode))
     if repo_mapping != None:
         layer_sources.append(depset([repo_mapping]))
     source_files = depset(transitive = layer_sources)

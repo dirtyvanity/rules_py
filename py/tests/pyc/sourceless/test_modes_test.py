@@ -4,6 +4,9 @@ import os
 import unittest
 
 EXPECTED = {
+    "exposed_binary.venv": "sourceless",
+    "exposed_flag_test.venv": "pycache",
+    "exposed_pytest.venv": "pycache",
     "flag_binary": "sourceless",
     "flag_pytest": "pycache",
     "flag_test": "pycache",

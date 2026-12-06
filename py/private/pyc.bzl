@@ -35,6 +35,8 @@ layer aspect) can put each `.pyc` wherever it puts the source beside it.""",
         "sourceless_own": "depset[File]: the part of `sourceless` this target's own sources contribute.",
         "colocated": "dict[str, File]: the colocated `.pyc` of this target's own sources and of its direct deps' own sources, by the runfiles path of the source each replaces; where a sourceless launcher finds its main.",
         "colocated_own": "dict[str, File]: the part of `colocated` this target's own sources contribute.",
+        "tag": "The cache tag (`cpython-313`) of the interpreter this target's bytecode is for; None without a Python toolchain.",
+        "runfiles_bytecode": "depset[File] | None: the bytecode an executable ships in its runfiles, its `data`'s included; the image ships exactly this. None for a library or a venv that ships none.",
     },
 )
 
@@ -112,6 +114,25 @@ def precompile_mode(ctx):
         return "pycache"
     return mode
 
+def data_pyc_of(targets, tag):
+    """The `PycInfo` bytecode of `data` targets compiled for the cache tag `tag`.
+
+    `data` is analyzed in the caller's Python configuration; an executable that
+    pins another version would ship bytecode its interpreter never reads.
+
+    Args:
+        targets: targets that may carry `PycInfo`.
+        tag: the cache tag of the executable's interpreter.
+
+    Returns:
+        depset of bytecode files.
+    """
+    return depset(transitive = [
+        target[PycInfo].transitive
+        for target in targets
+        if PycInfo in target and tag and target[PycInfo].tag == tag
+    ])
+
 def pyc_of(targets):
     """The `PycInfo` bytecode of `targets`, as one depset.
 
@@ -184,8 +205,8 @@ def compile_pyc(ctx, srcs, deps):
     Returns:
         struct with `own`, the depset of the `__pycache__/` bytecode `srcs`
         compiled to; `all`, that merged with the `PycInfo` bytecode of
-        `deps`; and `sourceless`, `sourceless_own` and `colocated`, the
-        `PycInfo` fields of the same names. With no Python toolchain or
+        `deps`; `sourceless`, `sourceless_own` and `colocated`, the `PycInfo`
+        fields of the same names; and `tag`, the runtime's cache tag or None. With no Python toolchain or
         exec-tools toolchain, or when their versions differ, nothing
         compiles, and `sourceless` keeps the sources.
     """
@@ -205,6 +226,7 @@ def compile_pyc(ctx, srcs, deps):
     exec_toolchain = ctx.toolchains[EXEC_TOOLS_TOOLCHAIN]
     runtime = getattr(py_toolchain, "py3_runtime", None) if py_toolchain else None
     exec_runtime = getattr(exec_toolchain, "exec_runtime", None) if exec_toolchain else None
+    tag = getattr(runtime, "pyc_tag", None) if runtime else None
     compilable = (
         runtime != None and
         exec_runtime != None and
@@ -220,6 +242,7 @@ def compile_pyc(ctx, srcs, deps):
             sourceless_own = sourceless_own,
             colocated = colocated,
             colocated_own = {},
+            tag = tag,
         )
 
     version = _expected_version(runtime.interpreter_version_info)
@@ -253,9 +276,10 @@ def compile_pyc(ctx, srcs, deps):
         sourceless_own = sourceless_own,
         colocated = colocated,
         colocated_own = colocated_own,
+        tag = tag,
     )
 
-def make_pyc_info(compiled, precompile = None, runfiles_without_pyc = None):
+def make_pyc_info(compiled, precompile = None, runfiles_without_pyc = None, runfiles_bytecode = None):
     """The `PycInfo` of a target whose sources `compile_pyc` compiled.
 
     Args:
@@ -263,6 +287,8 @@ def make_pyc_info(compiled, precompile = None, runfiles_without_pyc = None):
         precompile: the target's mode, if it is an executable.
         runfiles_without_pyc: the executable's runfiles files without its
             bytecode, if it is one.
+        runfiles_bytecode: the bytecode the executable ships in its
+            runfiles, if it ships any.
 
     Returns:
         PycInfo
@@ -276,6 +302,8 @@ def make_pyc_info(compiled, precompile = None, runfiles_without_pyc = None):
         colocated = compiled.colocated,
         colocated_own = compiled.colocated_own,
         runfiles_without_pyc = runfiles_without_pyc,
+        tag = compiled.tag,
+        runfiles_bytecode = runfiles_bytecode,
     )
 
 def _compile(ctx, exec_runtime, src, out, mode, version):
