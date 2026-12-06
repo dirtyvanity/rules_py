@@ -10,6 +10,19 @@ py_library(
     imports = ["."],
 )
 
+# `virtual_user` names a virtual dependency that sourceless_test resolves to
+# `resolved_impl`, whose sources are replaced like those of any other dep.
+py_library(
+    name = "virtual_user",
+    virtual_deps = ["resolvedmod"],
+)
+
+py_library(
+    name = "resolved_impl",
+    srcs = ["resolvedmod.py"],
+    imports = ["."],
+)
+
 # A data binary in a mode of its own keeps its sources under a sourceless test.
 py_binary(
     name = "tool",
@@ -30,7 +43,11 @@ py_test(
     imports = ["."],
     main = "sourceless_test.py",
     precompile = "sourceless",
-    deps = [":lib"],
+    resolutions = {"resolvedmod": ":resolved_impl"},
+    deps = [
+        ":lib",
+        ":virtual_user",
+    ],
 )
 
 py_binary(
