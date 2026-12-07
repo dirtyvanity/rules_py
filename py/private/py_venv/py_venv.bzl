@@ -154,7 +154,7 @@ def _venv_providers(ctx, venv, venv_only, executable = None, include_sources = F
         coverage_common.instrumented_files_info(
             ctx,
             source_attributes = ["srcs"],
-            dependency_attributes = ["deps"] + (["_lazy"] if hasattr(ctx.attr, "_lazy") else []),
+            dependency_attributes = ["deps"] + (["_lazy"] if HAS_DORMANT_DEPS else []),
             extensions = ["py"],
         ),
     ]
