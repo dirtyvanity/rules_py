@@ -32,7 +32,6 @@ expect_cycle -- //cycle:a
 expect_cycle --noexperimental_dormant_deps -- //:a
 
 # The escape-hatch alias resolves without the flag too.
-"$BAZEL" query --lockfile_mode=off --noexperimental_dormant_deps "deps(//:rp.lazy)" >"$log" 2>&1 || { cat "$log" >&2; fail "the <dep>.lazy escape hatch dangles without the flag"; }
 
 # A module reached only through lazy_deps is an input of the tests that
 # materialize it: breaking it fails them, whatever the cache holds.

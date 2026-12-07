@@ -20,10 +20,10 @@ checkers see `type_deps` through `PyInfo`, while runs never do.
 A library cannot consume its own `type_deps`: consuming means depending, and a
 library that depended on a module importing it back would be the cycle Bazel
 rejects. They are consumed by a terminal target, one nothing else depends on:
-a `py_binary`, `py_test` or `py_venv` materializes them into
-`PyInfo.transitive_pyi_files` and `PyInfo.pyi_imports`. Run a type checker
-against such a target (a venv, or a test over the library), not against the
-library alone.
+a `py_binary` or `py_test` materializes them into `PyInfo.transitive_pyi_files`
+and `PyInfo.pyi_imports`, and a `py_venv` carries them in the same fields of
+`VirtualenvInfo`. Run a type checker that reads `PyInfo` against a `py_binary`
+or `py_test` over the library, not against the library alone.
 
 ## Requirements
 
