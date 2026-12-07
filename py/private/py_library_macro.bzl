@@ -48,11 +48,12 @@ def py_library(name, lazy_deps = [], type_deps = [], **kwargs):
             consuming means depending, and a library that depended on a module
             that imports it back would be the very cycle Bazel rejects. They
             are consumed by a terminal target, one nothing else depends on: a
-            `py_binary`, `py_test` or `py_venv` materializes them into
+            `py_binary` or `py_test` materializes them into
             `PyInfo.transitive_pyi_files` and `PyInfo.pyi_imports` only, where a
-            type checker reads them; they never reach runfiles. A type check
-            therefore runs against such a terminal target (a venv or a test
-            over the library), not against the library alone. The same
+            type checker reads them, and a `py_venv` carries them in the same
+            fields of `VirtualenvInfo`; they never reach runfiles. A type check
+            that reads `PyInfo` therefore runs against a `py_binary` or
+            `py_test` over the library, not against the library alone. The same
             one-edge limit as `lazy_deps` applies, but nothing checks it: a
             missing entry only hides types from the checker.
         **kwargs: Attributes of the `py_library` rule: `srcs`, `deps`,
