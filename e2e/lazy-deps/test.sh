@@ -31,7 +31,6 @@ expect_cycle() {
 expect_cycle -- //cycle:a
 expect_cycle --noexperimental_dormant_deps -- //:a
 
-# The escape-hatch alias resolves without the flag too.
 
 # A module reached only through lazy_deps is an input of the tests that
 # materialize it: breaking it fails them, whatever the cache holds.
