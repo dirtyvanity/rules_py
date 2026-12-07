@@ -29,13 +29,19 @@ PyLazyGraphInfo = provider(
     doc = "The lazy imports a `py_library` and its eager deps leave out of the build graph.",
     fields = {
         "lazy": "depset of dormant dependencies needed at run time: `lazy_deps` of the library and of everything reachable through its eager `deps`.",
+        "untraced_selects": "depset of labels, as strings, of the libraries in this graph whose `deps` is a `select()`: the graph cannot follow those deps, so their nodes and `lazy_deps` are missing from it.",
     },
 )
 
 def _py_lazy_node_impl(ctx):
     nodes = [dep[PyLazyGraphInfo] for dep in ctx.attr.deps]
+    owner = str(ctx.label).removesuffix(LAZY_NODE_SUFFIX)
     return [PyLazyGraphInfo(
         lazy = depset(ctx.attr.lazy_deps, transitive = [node.lazy for node in nodes]),
+        untraced_selects = depset(
+            [owner] if ctx.attr.untraced_select else [],
+            transitive = [node.untraced_selects for node in nodes],
+        ),
     )]
 
 py_lazy_node = rule(
@@ -48,6 +54,7 @@ py_lazy_node = rule(
             providers = [PyLazyGraphInfo],
         ),
         "lazy_deps": attr.dormant_label_list(doc = "The library's `lazy_deps`."),
+        "untraced_select": attr.bool(doc = "Whether the library's `deps` is a `select()`, which the node cannot follow."),
     },
     dependency_resolution_rule = True,
     provides = [PyLazyGraphInfo],
@@ -124,15 +131,27 @@ def check_lazy_closure(ctx, targets):
         "  {} (in lazy_deps of {})".format(dep, ", ".join(sorted(owners)))
         for dep, owners in sorted(missing.items())
     ]
+    untraced = depset(
+        [str(ctx.label)] if getattr(ctx.attr, "lazy_untraced", False) else [],
+        transitive = [node[PyLazyGraphInfo].untraced_selects for node in getattr(ctx.attr, "lazy_graph", [])],
+    ).to_list()
+    hint = ""
+    if untraced:
+        hint = ("\nThe lazy graph cannot follow a select() in deps, so the lazy_deps behind these targets " +
+                "were not materialized; list those deps without a select(), or add what they lazily import " +
+                "to lazy_deps:\n{}").format("\n".join(["  " + label for label in sorted(untraced)]))
     fail(("{}: lazy_deps are materialized one edge deep, so they must list the transitive closure of " +
           "deferred imports. These libraries are lazily imported by others in the closure but are in no " +
           "lazy_deps or deps this target reaches:\n{}\nAdd them to lazy_deps of the library that lazily " +
-          "imports the first library of each chain.").format(ctx.label, "\n".join(lines)))
+          "imports the first library of each chain.{}").format(ctx.label, "\n".join(lines), hint))
 
 def _materialize_lazy(ctx):
     return depset(transitive = [node[PyLazyGraphInfo].lazy for node in ctx.attr.lazy_graph]).to_list()
 
 LAZY_EXECUTABLE_ATTRS = {
+    "lazy_untraced": attr.bool(
+        doc = "Internal, set by the macros: whether `deps` is a `select()`, which the lazy graph cannot follow.",
+    ),
     "lazy_graph": attr.label_list(
         doc = "Internal, set by the macros: the `.lazy` nodes of `deps`, read to materialize their `lazy_deps`.",
         for_dependency_resolution = True,
@@ -213,6 +232,10 @@ def _known_without_node(dep):
         return False
     return native.existing_rule(dep.name + LAZY_NODE_SUFFIX) == None
 
+def is_select(deps):
+    """Whether a macro received `deps` as a `select()`, which no node can follow."""
+    return deps != None and type(deps) not in ("list", "tuple")
+
 def lazy_graph_of(name, deps):
     """The nodes a target's macro hands its rule: those of its `deps`.
 
@@ -257,6 +280,7 @@ def declare_lazy_node(name, deps, lazy_deps = [], visibility = None, testonly = 
             native.package_relative_label(":" + name).repo_name,
         ),
         lazy_deps = lazy_deps,
+        untraced_select = is_select(deps),
         testonly = testonly,
         # Graph only: nothing builds from a node, so `bazel build //...` skips it.
         tags = ["manual"],
