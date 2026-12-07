@@ -8,18 +8,18 @@ could never derive the `.lazy` node's deps.
 load(":lazy_graph.bzl", "HAS_DORMANT_DEPS", "declare_lazy_node")
 load(":py_library.bzl", _py_library_rule = "py_library")
 
-def py_library(name, lazy_deps = [], type_deps = [], **kwargs):
+def py_library(name, lazy_deps = [], **kwargs):
     """A Python library: sources, their deps, and the imports they leave out of the build graph.
 
-    `deps` are imports run when a module loads; they must be acyclic. Two more
-    attributes name imports Python resolves later, which may form cycles.
+    `deps` are imports run when a module loads; they must be acyclic.
+    `lazy_deps` name imports Python resolves later, inside function bodies,
+    which may form cycles.
 
     With `--experimental_dormant_deps`, they become dormant dependencies of a
     sibling `<name>.lazy` node (tagged `manual`), which records them without an
     edge and summarizes those reachable through `deps`. Without the flag,
-    `lazy_deps` join `deps` and `type_deps` join `pyi_deps`, so a build behaves
-    as if they had been listed there: an acyclic one works, a cyclic one fails
-    as it always has.
+    `lazy_deps` join `deps`, so a build behaves as if they had been listed
+    there: an acyclic one works, a cyclic one fails as it always has.
 
     A `py_binary`, `py_test` or `py_venv` that depends on the library
     materializes the `lazy_deps` its `deps` reach: they join its runfiles,
@@ -55,7 +55,6 @@ def py_library(name, lazy_deps = [], type_deps = [], **kwargs):
     """
     if not HAS_DORMANT_DEPS:
         kwargs["deps"] = _plus(kwargs.get("deps"), lazy_deps)
-        kwargs["pyi_deps"] = _plus(kwargs.get("pyi_deps"), type_deps)
         _py_library_rule(name = name, **kwargs)
         return
 
@@ -68,7 +67,6 @@ def py_library(name, lazy_deps = [], type_deps = [], **kwargs):
         name,
         kwargs.get("deps"),
         lazy_deps = lazy_deps,
-        type_deps = type_deps,
         visibility = kwargs.get("visibility"),
         testonly = kwargs.get("testonly"),
     )
