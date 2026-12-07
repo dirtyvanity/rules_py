@@ -47,4 +47,6 @@ fi
 cp "$log.c" runtime/c.py
 rm -f runtime/c.py.orig
 
+"$BAZEL" query --lockfile_mode=off --noexperimental_dormant_deps 'deps(//...)' >"$log" 2>&1 || { cat "$log" >&2; fail "query without --experimental_dormant_deps"; }
+
 echo "PASS: a lazy cycle analyzes only as dormant dependencies, and lazy-only modules invalidate their tests"

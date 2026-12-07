@@ -76,6 +76,26 @@ analysis_failure_test(
     target_under_test = ":_shallow_bin.venv",
 )
 
+py_library(
+    name = "shallow_selected",
+    lazy_deps = [":b"],
+    deps = select({"//conditions:default": [":init"]}),
+)
+
+py_test(
+    name = "shallow_selected_bin",
+    srcs = ["runtime_test.py"],
+    main = "runtime_test.py",
+    tags = ["manual"],
+    deps = [":shallow_selected"],
+)
+
+analysis_failure_test(
+    name = "untraced_select_test",
+    expected_error = "cannot follow a select() in deps",
+    target_under_test = ":_shallow_selected_bin.venv",
+)
+
 py_unittest_test(
     name = "unittest_test",
     srcs = ["test_lazy_unittest.py"],
