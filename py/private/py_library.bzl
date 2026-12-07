@@ -6,7 +6,7 @@ without binding them to a particular version of that package.
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
-load("//py/private:lazy_graph.bzl", "HAS_DORMANT_DEPS", "lazy_closure_info", "lazy_deps_of", "type_deps_of")
+load("//py/private:lazy_graph.bzl", "HAS_DORMANT_DEPS", "PyLazyClosureInfo", "lazy_closure_info", "lazy_deps_of", "type_deps_of")
 load("//py/private:providers.bzl", "PyWheelsInfo")
 load("//py/private:pth.bzl", "make_imports_depset")
 load("//py/private:py_info.bzl", "PyInfo")
@@ -31,7 +31,7 @@ def _make_instrumented_files_info(ctx):
     return coverage_common.instrumented_files_info(
         ctx,
         source_attributes = ["srcs"],
-        dependency_attributes = ["data", "deps"] + (["_lazy"] if hasattr(ctx.attr, "_lazy") else []),
+        dependency_attributes = ["data", "deps"],
         extensions = ["py"],
     )
 
@@ -231,7 +231,7 @@ def _py_library_impl(ctx):
     providers.append(OutputGroupInfo(**{PYC_OUTPUT_GROUP: pyc}))
     providers.append(PycInfo(transitive = pyc))
     if HAS_DORMANT_DEPS:
-        providers.append(lazy_closure_info(ctx.label, getattr(ctx.attr, "lazy_dep_labels", []), ctx.attr.deps))
+        providers.append(lazy_closure_info(ctx.label, ctx.attr.lazy_dep_labels, ctx.attr.deps))
 
     if getattr(ctx.attr, "_emit_rules_python_providers", None) and ctx.attr._emit_rules_python_providers[BuildSettingInfo].value:
         # Compatibility shim for trees mid-migration: keeps not-yet-converted
@@ -330,6 +330,6 @@ py_library = rule(
         ),
         "_emit_rules_python_providers": attr.label(default = "//py/private:emit_rules_python_providers"),
     }, **dict(py_library_utils.attrs, **PYC_ATTRS)),
-    provides = py_library_utils.py_library_providers,
+    provides = py_library_utils.py_library_providers + ([PyLazyClosureInfo] if HAS_DORMANT_DEPS else []),
     toolchains = PYC_TOOLCHAINS,
 )

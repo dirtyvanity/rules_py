@@ -27,7 +27,7 @@ layout details.
 
 load("@bazel_lib//lib:expand_make_vars.bzl", "expand_locations", "expand_variables")
 load("@bazel_lib//lib:paths.bzl", "BASH_RLOCATION_FUNCTION", "to_rlocation_path")
-load("//py/private:lazy_graph.bzl", "HAS_DORMANT_DEPS", "LAZY_EXECUTABLE_ATTRS", "check_lazy_closure", "declare_lazy_node", "lazy_closure_info", "lazy_deps_of", "lazy_graph_of")
+load("//py/private:lazy_graph.bzl", "HAS_DORMANT_DEPS", "LAZY_EXECUTABLE_ATTRS", "PyLazyClosureInfo", "check_lazy_closure", "declare_lazy_node", "lazy_closure_info", "lazy_deps_of", "lazy_graph_of")
 load("//py/private:py_library.bzl", _py_library = "py_library_utils")
 load("//py/private:py_semantics.bzl", _py_semantics = "semantics")
 load("//py/private:pyc.bzl", "PYC_ATTRS", "PYC_OUTPUT_GROUP", "PycInfo", "compile_pyc")
@@ -334,7 +334,7 @@ _py_venv = rule(
     toolchains = _venv_toolchains,
     executable = True,
     cfg = python_transition,
-    provides = [DefaultInfo, VirtualenvInfo, PycInfo],
+    provides = [DefaultInfo, VirtualenvInfo, PycInfo] + ([PyLazyClosureInfo] if HAS_DORMANT_DEPS else []),
 )
 
 def _py_venv_lib_rule_impl(ctx):
@@ -355,7 +355,7 @@ _py_venv_lib = rule(
     },
     toolchains = _venv_toolchains,
     cfg = python_transition,
-    provides = [DefaultInfo, VirtualenvInfo, PycInfo],
+    provides = [DefaultInfo, VirtualenvInfo, PycInfo] + ([PyLazyClosureInfo] if HAS_DORMANT_DEPS else []),
 )
 
 def _wrap_with_debug(rule):
