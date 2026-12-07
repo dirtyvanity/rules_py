@@ -109,7 +109,6 @@ py_test(
     deps = [":wheel_lazy"],
 )
 
-# Depends on runtime:a alone: b, c and c's wheel come from the lazy_deps of a.
 # A file without PyInfo straight in lazy_deps: no aspect node carries it.
 filegroup(
     name = "lazy_data",
@@ -122,6 +121,7 @@ py_library(
     deps = [":init"],
 )
 
+# b, c and c's wheel reach it only through the lazy_deps of :a.
 py_binary(
     name = "app",
     srcs = ["app.py"],
@@ -159,13 +159,13 @@ py_test(
     main = "consumers_test.py",
 )
 
-# A test that depends on a binary gets the lazy_deps of the binary's deps.
 py_binary(
     name = "tool",
     srcs = ["tool.py"],
     deps = [":a"],
 )
 
+# A test that depends on a binary gets the lazy_deps of the binary's deps.
 py_test(
     name = "through_binary_test",
     srcs = ["runtime_test.py"],
